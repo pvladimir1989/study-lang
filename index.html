@@ -1,0 +1,853 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0a0a14">
+<meta name="description" content="Учи арабский через русские новости — свайпай карточки">
+<title>НовостиSwipe — Русский → العربية</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📰</text></svg>">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=Noto+Naskh+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root {
+  --bg-deep: #07070f;
+  --bg-card: #111122;
+  --bg-card-hover: #161630;
+  --accent-ru: #6c72cb;
+  --accent-ar: #10b981;
+  --accent-skip: #ef4444;
+  --accent-gold: #f59e0b;
+  --text-primary: #e4e4f0;
+  --text-secondary: #6e7191;
+  --text-muted: #3d4066;
+  --glass: rgba(255,255,255,0.04);
+  --glass-border: rgba(255,255,255,0.07);
+  --radius-lg: 24px;
+  --radius-md: 14px;
+  --radius-sm: 8px;
+  --font-main: 'IBM Plex Sans', sans-serif;
+  --font-arabic: 'Noto Naskh Arabic', 'Segoe UI', sans-serif;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+html, body {
+  height: 100%;
+  overflow: hidden;
+  background: var(--bg-deep);
+  color: var(--text-primary);
+  font-family: var(--font-main);
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+#app {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  max-width: 480px;
+  margin: 0 auto;
+  position: relative;
+  overflow: hidden;
+  padding-top: var(--safe-top);
+  padding-bottom: var(--safe-bottom);
+}
+
+/* ===== HEADER ===== */
+.header {
+  padding: 16px 20px 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-shrink: 0;
+  position: relative;
+  z-index: 20;
+}
+.header__logo {
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.5px;
+  background: linear-gradient(135deg, var(--accent-ru), var(--accent-ar));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+.header__sub {
+  font-size: 11px;
+  color: var(--text-muted);
+  letter-spacing: 0.5px;
+  margin-top: 1px;
+}
+.header__stats {
+  display: flex;
+  gap: 16px;
+}
+.stat__num {
+  font-size: 18px;
+  font-weight: 700;
+  text-align: center;
+  line-height: 1;
+}
+.stat__label {
+  font-size: 9px;
+  text-transform: uppercase;
+  letter-spacing: 1.2px;
+  color: var(--text-muted);
+  text-align: center;
+  margin-top: 3px;
+}
+.stat--learned .stat__num { color: var(--accent-ar); }
+.stat--saved .stat__num { color: var(--accent-gold); }
+
+/* ===== PROGRESS ===== */
+.progress-wrap {
+  padding: 0 20px;
+  margin-bottom: 6px;
+  flex-shrink: 0;
+}
+.progress-bar {
+  height: 3px;
+  background: rgba(255,255,255,0.05);
+  border-radius: 2px;
+  overflow: hidden;
+}
+.progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--accent-ru), var(--accent-ar));
+  border-radius: 2px;
+  transition: width 0.4s cubic-bezier(.4,0,.2,1);
+}
+.progress-count {
+  font-size: 11px;
+  color: var(--text-muted);
+  text-align: right;
+  margin-top: 3px;
+}
+
+/* ===== CARD AREA ===== */
+.card-area {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  padding: 8px 16px;
+  min-height: 0;
+  overflow: visible;
+}
+
+/* Swipe labels */
+.swipe-label {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 13px;
+  font-weight: 600;
+  opacity: 0;
+  transition: opacity 0.15s;
+  z-index: 30;
+  pointer-events: none;
+}
+.swipe-label--left {
+  left: 20px;
+  color: var(--accent-skip);
+}
+.swipe-label--right {
+  right: 20px;
+  color: var(--accent-ar);
+}
+
+/* Shadow card behind */
+.card-shadow {
+  position: absolute;
+  width: calc(100% - 48px);
+  max-width: 440px;
+  height: 85%;
+  border-radius: var(--radius-lg);
+  background: rgba(255,255,255,0.02);
+  border: 1px solid rgba(255,255,255,0.03);
+  transform: scale(0.94) translateY(12px);
+  z-index: 1;
+}
+
+/* Main card */
+.card {
+  width: 100%;
+  max-width: 460px;
+  z-index: 5;
+  will-change: transform;
+  cursor: grab;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.card:active { cursor: grabbing; }
+
+.card__inner {
+  border-radius: var(--radius-lg);
+  background: linear-gradient(155deg, rgba(28,28,52,0.97), rgba(18,18,38,0.99));
+  border: 1px solid var(--glass-border);
+  box-shadow:
+    0 24px 64px rgba(0,0,0,0.45),
+    0 0 0 1px rgba(255,255,255,0.03) inset;
+  padding: 22px;
+  min-height: 320px;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  overflow: hidden;
+  transition: transform 0.18s ease;
+}
+
+.card__glow {
+  position: absolute;
+  top: 0; right: 0;
+  width: 200px; height: 200px;
+  border-radius: 50%;
+  pointer-events: none;
+  transition: background 0.4s;
+}
+.card__glow--ru {
+  background: radial-gradient(circle at top right, rgba(108,114,203,0.12), transparent 70%);
+}
+.card__glow--ar {
+  background: radial-gradient(circle at top right, rgba(16,185,129,0.12), transparent 70%);
+}
+
+/* Card top */
+.card__top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 14px;
+  position: relative;
+  z-index: 2;
+}
+.card__tags { display: flex; gap: 6px; align-items: center; }
+.tag {
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 1.2px;
+  padding: 4px 10px;
+  border-radius: 6px;
+}
+.tag--category-ru { color: var(--accent-ru); background: rgba(108,114,203,0.12); }
+.tag--category-ar { color: var(--accent-ar); background: rgba(16,185,129,0.12); }
+.tag--diff {
+  font-size: 9px;
+  padding: 3px 7px;
+}
+.tag--b1 { color: #2e7d32; background: rgba(46,125,50,0.12); }
+.tag--b2 { color: #e65100; background: rgba(230,81,0,0.12); }
+
+.btn-bookmark {
+  background: none;
+  border: none;
+  font-size: 22px;
+  cursor: pointer;
+  color: var(--text-muted);
+  transition: all 0.25s;
+  padding: 4px;
+  line-height: 1;
+}
+.btn-bookmark.active {
+  color: var(--accent-gold);
+  transform: scale(1.15);
+}
+
+/* Language indicator */
+.card__lang {
+  font-size: 11px;
+  color: var(--text-secondary);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+.lang-dot {
+  width: 7px; height: 7px;
+  border-radius: 50%;
+  display: inline-block;
+  transition: background 0.3s;
+}
+.lang-dot--ru { background: var(--accent-ru); }
+.lang-dot--ar { background: var(--accent-ar); }
+
+/* Text body */
+.card__body {
+  flex: 1;
+  display: flex;
+  align-items: center;
+}
+.card__text {
+  font-size: 19px;
+  line-height: 1.75;
+  font-weight: 400;
+  color: var(--text-primary);
+  transition: opacity 0.2s;
+}
+.card__text--ru {
+  direction: ltr;
+  text-align: left;
+  font-family: var(--font-main);
+}
+.card__text--ar {
+  direction: rtl;
+  text-align: right;
+  font-family: var(--font-arabic);
+  font-size: 21px;
+  line-height: 1.9;
+}
+
+/* Card footer */
+.card__footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid rgba(255,255,255,0.05);
+}
+.card__words {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+.card__hint {
+  font-size: 11px;
+  color: var(--text-secondary);
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  background: var(--glass);
+  padding: 6px 12px;
+  border-radius: var(--radius-sm);
+}
+
+/* ===== SWIPE HINTS ===== */
+.hints {
+  display: flex;
+  justify-content: center;
+  gap: 32px;
+  padding: 6px 20px 10px;
+  flex-shrink: 0;
+}
+.hint { text-align: center; opacity: 0.6; }
+.hint__icon { font-size: 15px; font-weight: 700; }
+.hint__text { font-size: 9px; color: var(--text-muted); margin-top: 2px; }
+.hint--skip .hint__icon { color: var(--accent-skip); }
+.hint--tap .hint__icon { color: var(--accent-ru); }
+.hint--learn .hint__icon { color: var(--accent-ar); }
+
+/* ===== DOTS NAV ===== */
+.dots {
+  display: flex;
+  justify-content: center;
+  gap: 5px;
+  padding: 8px 20px 10px;
+  flex-shrink: 0;
+}
+.dot {
+  height: 7px;
+  border-radius: 4px;
+  border: none;
+  cursor: pointer;
+  transition: all 0.3s cubic-bezier(.4,0,.2,1);
+  background: rgba(255,255,255,0.08);
+  width: 7px;
+}
+.dot.active {
+  width: 22px;
+  background: var(--accent-ru);
+}
+.dot.learned {
+  background: var(--accent-ar);
+}
+
+/* ===== VOCAB SECTION ===== */
+.vocab {
+  margin: 0 16px 16px;
+  padding: 16px;
+  background: var(--glass);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--glass-border);
+  flex-shrink: 0;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+.vocab__title {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--accent-ru);
+  text-transform: uppercase;
+  letter-spacing: 1.5px;
+  margin-bottom: 10px;
+}
+.vocab__list {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.vocab__chip {
+  padding: 5px 10px;
+  border-radius: var(--radius-sm);
+  background: rgba(108,114,203,0.08);
+  border: 1px solid rgba(108,114,203,0.1);
+  font-size: 12px;
+  color: #b0b4d4;
+  display: flex;
+  gap: 6px;
+  white-space: nowrap;
+}
+.vocab__chip span:last-child {
+  color: var(--accent-ar);
+}
+.vocab__sep { color: var(--text-muted); }
+
+/* ===== AMBIENT ===== */
+.ambient {
+  position: fixed;
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: 0;
+}
+.ambient--1 {
+  top: -18%; right: -12%;
+  width: 380px; height: 380px;
+  background: radial-gradient(circle, rgba(108,114,203,0.07) 0%, transparent 70%);
+}
+.ambient--2 {
+  bottom: -12%; left: -10%;
+  width: 320px; height: 320px;
+  background: radial-gradient(circle, rgba(16,185,129,0.05) 0%, transparent 70%);
+}
+
+/* ===== ANIMATIONS ===== */
+@keyframes flipOut { 0%{transform:rotateY(0)} 100%{transform:rotateY(90deg)} }
+@keyframes flipIn { 0%{transform:rotateY(-90deg)} 100%{transform:rotateY(0)} }
+.flip-out .card__inner { animation: flipOut 0.16s ease-in forwards; }
+.flip-in .card__inner { animation: flipIn 0.16s ease-out forwards; }
+
+@keyframes exitRight {
+  to { transform: translateX(120vw) rotate(18deg); opacity: 0; }
+}
+@keyframes exitLeft {
+  to { transform: translateX(-120vw) rotate(-18deg); opacity: 0; }
+}
+.exit-right { animation: exitRight 0.35s ease-in forwards; }
+.exit-left { animation: exitLeft 0.35s ease-in forwards; }
+
+@keyframes fadeInUp {
+  from { opacity: 0; transform: translateY(20px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.card-enter {
+  animation: fadeInUp 0.3s cubic-bezier(.4,0,.2,1) forwards;
+}
+
+/* Haptic-like pulse on bookmark */
+@keyframes pulse { 0%,100%{transform:scale(1)} 50%{transform:scale(1.25)} }
+.btn-bookmark.pulse { animation: pulse 0.3s ease; }
+
+/* Phone-specific */
+@media (max-height: 680px) {
+  .card__text { font-size: 17px; }
+  .card__text--ar { font-size: 19px; }
+  .card__inner { min-height: 260px; padding: 18px; }
+  .vocab { margin-bottom: 10px; padding: 12px; }
+}
+
+@media (max-height: 580px) {
+  .vocab { display: none; }
+  .hints { padding-bottom: 4px; }
+}
+</style>
+</head>
+<body>
+
+<div class="ambient ambient--1"></div>
+<div class="ambient ambient--2"></div>
+
+<div id="app">
+  <header class="header">
+    <div>
+      <div class="header__logo">НовостиSwipe</div>
+      <div class="header__sub">Русский → العربية</div>
+    </div>
+    <div class="header__stats">
+      <div class="stat stat--learned">
+        <div class="stat__num" id="learnedCount">0</div>
+        <div class="stat__label">Изучено</div>
+      </div>
+      <div class="stat stat--saved">
+        <div class="stat__num" id="savedCount">0</div>
+        <div class="stat__label">Сохранено</div>
+      </div>
+    </div>
+  </header>
+
+  <div class="progress-wrap">
+    <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+    <div class="progress-count" id="progressCount"></div>
+  </div>
+
+  <div class="card-area" id="cardArea">
+    <div class="swipe-label swipe-label--left" id="labelLeft">← Пропустить</div>
+    <div class="swipe-label swipe-label--right" id="labelRight">Выучено ✓ →</div>
+    <div class="card-shadow"></div>
+    <div class="card card-enter" id="card">
+      <div class="card__inner">
+        <div class="card__glow card__glow--ru" id="cardGlow"></div>
+        <div class="card__top">
+          <div class="card__tags">
+            <span class="tag tag--category-ru" id="tagCategory"></span>
+            <span class="tag tag--diff" id="tagDiff"></span>
+          </div>
+          <button class="btn-bookmark" id="btnBookmark">☆</button>
+        </div>
+        <div class="card__lang" id="cardLang">
+          <span class="lang-dot lang-dot--ru" id="langDot"></span>
+          <span id="langText">Русский (оригинал)</span>
+        </div>
+        <div class="card__body">
+          <p class="card__text card__text--ru" id="cardText"></p>
+        </div>
+        <div class="card__footer">
+          <span class="card__words" id="cardWords"></span>
+          <span class="card__hint">👆 Нажми для перевода</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="hints">
+    <div class="hint hint--skip"><div class="hint__icon">←</div><div class="hint__text">Пропустить</div></div>
+    <div class="hint hint--tap"><div class="hint__icon">tap</div><div class="hint__text">Перевод</div></div>
+    <div class="hint hint--learn"><div class="hint__icon">→</div><div class="hint__text">Выучено</div></div>
+  </div>
+
+  <div class="dots" id="dots"></div>
+
+  <div class="vocab">
+    <div class="vocab__title">Ключевые слова / كلمات مفتاحية</div>
+    <div class="vocab__list" id="vocabList"></div>
+  </div>
+</div>
+
+<script>
+// ===== DATA =====
+const ARTICLES = [
+  {
+    id:1, category:"Технологии", categoryAr:"تكنولوجيا", difficulty:"B1", wordCount:18,
+    russian:"Искусственный интеллект продолжает менять мир технологий. Новые модели машинного обучения способны решать задачи, которые раньше считались невозможными для компьютеров.",
+    arabic:"يستمر الذكاء الاصطناعي في تغيير عالم التكنولوجيا. نماذج التعلم الآلي الجديدة قادرة على حل المهام التي كانت تُعتبر سابقاً مستحيلة على الحواسيب.",
+    vocab:[{ru:"интеллект",ar:"ذكاء"},{ru:"обучение",ar:"تعلّم"},{ru:"задача",ar:"مهمّة"}]
+  },
+  {
+    id:2, category:"Экономика", categoryAr:"اقتصاد", difficulty:"B2", wordCount:20,
+    russian:"Мировые рынки показали рост после объявления о новых торговых соглашениях между крупнейшими экономиками мира. Эксперты прогнозируют стабильный рост в ближайшие месяцы.",
+    arabic:"أظهرت الأسواق العالمية ارتفاعاً بعد الإعلان عن اتفاقيات تجارية جديدة بين أكبر اقتصادات العالم. يتوقع الخبراء نمواً مستقراً في الأشهر القادمة.",
+    vocab:[{ru:"рынок",ar:"سوق"},{ru:"рост",ar:"نمو"},{ru:"соглашение",ar:"اتفاقية"}]
+  },
+  {
+    id:3, category:"Наука", categoryAr:"علوم", difficulty:"B1", wordCount:19,
+    russian:"Учёные обнаружили новый вид глубоководных рыб в Тихом океане. Это открытие может помочь понять, как жизнь адаптируется к экстремальным условиям.",
+    arabic:"اكتشف العلماء نوعاً جديداً من أسماك أعماق البحار في المحيط الهادئ. قد يساعد هذا الاكتشاف في فهم كيفية تكيّف الحياة مع الظروف القاسية.",
+    vocab:[{ru:"учёный",ar:"عالِم"},{ru:"открытие",ar:"اكتشاف"},{ru:"океан",ar:"محيط"}]
+  },
+  {
+    id:4, category:"Культура", categoryAr:"ثقافة", difficulty:"B1", wordCount:16,
+    russian:"Международный кинофестиваль представил более пятидесяти фильмов из разных стран. Главный приз получила картина молодого режиссёра из Южной Кореи.",
+    arabic:"قدّم المهرجان السينمائي الدولي أكثر من خمسين فيلماً من دول مختلفة. حصل فيلم مخرج شاب من كوريا الجنوبية على الجائزة الكبرى.",
+    vocab:[{ru:"фильм",ar:"فيلم"},{ru:"приз",ar:"جائزة"},{ru:"режиссёр",ar:"مخرج"}]
+  },
+  {
+    id:5, category:"Здоровье", categoryAr:"صحة", difficulty:"B2", wordCount:21,
+    russian:"Новое исследование показало, что регулярные физические упражнения снижают риск сердечно-сосудистых заболеваний на тридцать процентов. Врачи рекомендуют минимум тридцать минут активности в день.",
+    arabic:"أظهرت دراسة جديدة أن ممارسة الرياضة بانتظام تقلل من خطر الإصابة بأمراض القلب والأوعية الدموية بنسبة ثلاثين بالمئة. يوصي الأطباء بثلاثين دقيقة من النشاط يومياً على الأقل.",
+    vocab:[{ru:"здоровье",ar:"صحّة"},{ru:"риск",ar:"خطر"},{ru:"врач",ar:"طبيب"}]
+  },
+  {
+    id:6, category:"Космос", categoryAr:"فضاء", difficulty:"B2", wordCount:17,
+    russian:"Космический телескоп зафиксировал сигналы от далёкой звёздной системы. Астрономы анализируют данные, чтобы определить возможность существования экзопланет в обитаемой зоне.",
+    arabic:"رصد التلسكوب الفضائي إشارات من نظام نجمي بعيد. يحلل علماء الفلك البيانات لتحديد إمكانية وجود كواكب خارجية في المنطقة الصالحة للسكن.",
+    vocab:[{ru:"космос",ar:"فضاء"},{ru:"звезда",ar:"نجم"},{ru:"данные",ar:"بيانات"}]
+  },
+  {
+    id:7, category:"Спорт", categoryAr:"رياضة", difficulty:"B1", wordCount:17,
+    russian:"Сборная России по шахматам одержала победу на международном турнире. Молодые игроки показали выдающиеся результаты, обыграв опытных соперников из двадцати стран.",
+    arabic:"حقق المنتخب الروسي للشطرنج فوزاً في البطولة الدولية. أظهر اللاعبون الشباب نتائج متميزة بفوزهم على منافسين ذوي خبرة من عشرين دولة.",
+    vocab:[{ru:"победа",ar:"فوز"},{ru:"игрок",ar:"لاعب"},{ru:"турнир",ar:"بطولة"}]
+  },
+  {
+    id:8, category:"Экология", categoryAr:"بيئة", difficulty:"B2", wordCount:19,
+    russian:"Правительства десяти стран подписали соглашение о сокращении выбросов углекислого газа. План предусматривает переход на возобновляемые источники энергии к две тысячи сороковому году.",
+    arabic:"وقّعت حكومات عشر دول اتفاقية لخفض انبعاثات ثاني أكسيد الكربون. تتضمن الخطة الانتقال إلى مصادر الطاقة المتجددة بحلول عام ألفين وأربعين.",
+    vocab:[{ru:"энергия",ar:"طاقة"},{ru:"план",ar:"خطّة"},{ru:"газ",ar:"غاز"}]
+  },
+  {
+    id:9, category:"Образование", categoryAr:"تعليم", difficulty:"B1", wordCount:20,
+    russian:"Университеты всего мира переходят на гибридный формат обучения. Студенты могут выбирать между онлайн-лекциями и посещением занятий в аудитории.",
+    arabic:"تتحول الجامعات حول العالم إلى نظام التعليم المختلط. يمكن للطلاب الاختيار بين المحاضرات عبر الإنترنت وحضور الدروس في القاعات.",
+    vocab:[{ru:"студент",ar:"طالب"},{ru:"лекция",ar:"محاضرة"},{ru:"обучение",ar:"تعليم"}]
+  },
+  {
+    id:10, category:"Путешествия", categoryAr:"سفر", difficulty:"B1", wordCount:18,
+    russian:"Туристический поток в страны Юго-Восточной Азии увеличился на двадцать процентов. Тайланд и Вьетнам остаются самыми популярными направлениями для путешественников.",
+    arabic:"زاد تدفق السياح إلى دول جنوب شرق آسيا بنسبة عشرين بالمئة. تظل تايلاند وفيتنام الوجهتين الأكثر شعبية بين المسافرين.",
+    vocab:[{ru:"турист",ar:"سائح"},{ru:"страна",ar:"دولة"},{ru:"путешествие",ar:"سفر"}]
+  }
+];
+
+// ===== STATE =====
+let currentIndex = 0;
+let showingArabic = false;
+let learned = new Set(JSON.parse(localStorage.getItem('ns_learned') || '[]'));
+let bookmarked = new Set(JSON.parse(localStorage.getItem('ns_bookmarked') || '[]'));
+
+// Touch state
+let startX = 0, startY = 0, currentX = 0;
+let dragging = false;
+let swipeLocked = false; // prevents vertical scroll conflict
+
+// ===== DOM =====
+const $ = (s) => document.querySelector(s);
+const card = $('#card');
+const cardText = $('#cardText');
+const cardGlow = $('#cardGlow');
+const tagCategory = $('#tagCategory');
+const tagDiff = $('#tagDiff');
+const cardLang = $('#cardLang');
+const langDot = $('#langDot');
+const langText = $('#langText');
+const cardWords = $('#cardWords');
+const btnBookmark = $('#btnBookmark');
+const labelLeft = $('#labelLeft');
+const labelRight = $('#labelRight');
+const progressFill = $('#progressFill');
+const progressCount = $('#progressCount');
+const dotsContainer = $('#dots');
+const vocabList = $('#vocabList');
+const learnedCount = $('#learnedCount');
+const savedCount = $('#savedCount');
+
+// ===== RENDER =====
+function render() {
+  const a = ARTICLES[currentIndex];
+
+  // Text
+  if (showingArabic) {
+    cardText.textContent = a.arabic;
+    cardText.className = 'card__text card__text--ar';
+    tagCategory.textContent = a.categoryAr;
+    tagCategory.className = 'tag tag--category-ar';
+    cardGlow.className = 'card__glow card__glow--ar';
+    langDot.className = 'lang-dot lang-dot--ar';
+    langText.textContent = 'العربية (الترجمة)';
+  } else {
+    cardText.textContent = a.russian;
+    cardText.className = 'card__text card__text--ru';
+    tagCategory.textContent = a.category;
+    tagCategory.className = 'tag tag--category-ru';
+    cardGlow.className = 'card__glow card__glow--ru';
+    langDot.className = 'lang-dot lang-dot--ru';
+    langText.textContent = 'Русский (оригинал)';
+  }
+
+  // Difficulty
+  tagDiff.textContent = a.difficulty;
+  tagDiff.className = `tag tag--diff tag--${a.difficulty.toLowerCase()}`;
+
+  // Word count
+  cardWords.textContent = `${a.wordCount} слов`;
+
+  // Bookmark
+  btnBookmark.textContent = bookmarked.has(a.id) ? '★' : '☆';
+  btnBookmark.classList.toggle('active', bookmarked.has(a.id));
+
+  // Progress
+  progressFill.style.width = `${((currentIndex + 1) / ARTICLES.length) * 100}%`;
+  progressCount.textContent = `${currentIndex + 1} / ${ARTICLES.length}`;
+
+  // Stats
+  learnedCount.textContent = learned.size;
+  savedCount.textContent = bookmarked.size;
+
+  // Dots
+  dotsContainer.innerHTML = '';
+  ARTICLES.forEach((art, i) => {
+    const d = document.createElement('button');
+    d.className = 'dot' + (i === currentIndex ? ' active' : '') + (learned.has(art.id) ? ' learned' : '');
+    d.onclick = () => goTo(i);
+    dotsContainer.appendChild(d);
+  });
+
+  // Vocab
+  vocabList.innerHTML = '';
+  (a.vocab || []).forEach(w => {
+    const chip = document.createElement('span');
+    chip.className = 'vocab__chip';
+    chip.innerHTML = `<span>${w.ru}</span><span class="vocab__sep">|</span><span>${w.ar}</span>`;
+    vocabList.appendChild(chip);
+  });
+}
+
+function goTo(idx) {
+  currentIndex = idx;
+  showingArabic = false;
+  card.className = 'card card-enter';
+  render();
+}
+
+function nextCard(markLearned) {
+  const a = ARTICLES[currentIndex];
+  if (markLearned) {
+    learned.add(a.id);
+    localStorage.setItem('ns_learned', JSON.stringify([...learned]));
+  }
+
+  card.className = 'card ' + (markLearned ? 'exit-right' : 'exit-left');
+
+  setTimeout(() => {
+    currentIndex = (currentIndex + 1) % ARTICLES.length;
+    showingArabic = false;
+    card.style.transform = '';
+    card.className = 'card card-enter';
+    render();
+  }, 340);
+}
+
+function flipCard() {
+  card.classList.add('flip-out');
+  setTimeout(() => {
+    showingArabic = !showingArabic;
+    render();
+    card.classList.remove('flip-out');
+    card.classList.add('flip-in');
+    setTimeout(() => card.classList.remove('flip-in'), 180);
+  }, 160);
+}
+
+// ===== TOUCH =====
+card.addEventListener('touchstart', (e) => {
+  if (card.classList.contains('exit-right') || card.classList.contains('exit-left')) return;
+  const t = e.touches[0];
+  startX = t.clientX;
+  startY = t.clientY;
+  currentX = 0;
+  dragging = true;
+  swipeLocked = false;
+  card.style.transition = 'none';
+}, { passive: true });
+
+card.addEventListener('touchmove', (e) => {
+  if (!dragging) return;
+  const t = e.touches[0];
+  const dx = t.clientX - startX;
+  const dy = t.clientY - startY;
+
+  // Decide direction lock on first significant move
+  if (!swipeLocked && (Math.abs(dx) > 8 || Math.abs(dy) > 8)) {
+    if (Math.abs(dy) > Math.abs(dx)) {
+      // Vertical — let the page scroll, cancel swipe
+      dragging = false;
+      return;
+    }
+    swipeLocked = true;
+  }
+
+  if (!swipeLocked) return;
+
+  e.preventDefault();
+  currentX = dx;
+  const rot = (dx / 500) * 12;
+  card.style.transform = `translateX(${dx}px) rotate(${rot}deg)`;
+
+  // Labels
+  labelLeft.style.opacity = dx < -35 ? Math.min(1, (Math.abs(dx) - 35) / 70) : 0;
+  labelRight.style.opacity = dx > 35 ? Math.min(1, (dx - 35) / 70) : 0;
+}, { passive: false });
+
+card.addEventListener('touchend', () => {
+  if (!dragging && !swipeLocked) return;
+  dragging = false;
+
+  labelLeft.style.opacity = 0;
+  labelRight.style.opacity = 0;
+
+  if (Math.abs(currentX) > 90) {
+    nextCard(currentX > 0);
+  } else if (Math.abs(currentX) < 6) {
+    flipCard();
+    card.style.transition = '';
+    card.style.transform = '';
+  } else {
+    card.style.transition = 'transform 0.3s cubic-bezier(.4,0,.2,1)';
+    card.style.transform = '';
+  }
+  currentX = 0;
+});
+
+// Mouse fallback (for testing in browser)
+let mouseDown = false, mouseStartX = 0, mouseDX = 0;
+card.addEventListener('mousedown', (e) => {
+  mouseDown = true;
+  mouseStartX = e.clientX;
+  mouseDX = 0;
+  card.style.transition = 'none';
+  e.preventDefault();
+});
+document.addEventListener('mousemove', (e) => {
+  if (!mouseDown) return;
+  mouseDX = e.clientX - mouseStartX;
+  const rot = (mouseDX / 500) * 12;
+  card.style.transform = `translateX(${mouseDX}px) rotate(${rot}deg)`;
+  labelLeft.style.opacity = mouseDX < -35 ? Math.min(1, (Math.abs(mouseDX) - 35) / 70) : 0;
+  labelRight.style.opacity = mouseDX > 35 ? Math.min(1, (mouseDX - 35) / 70) : 0;
+});
+document.addEventListener('mouseup', () => {
+  if (!mouseDown) return;
+  mouseDown = false;
+  labelLeft.style.opacity = 0;
+  labelRight.style.opacity = 0;
+  if (Math.abs(mouseDX) > 90) {
+    nextCard(mouseDX > 0);
+  } else if (Math.abs(mouseDX) < 6) {
+    flipCard();
+    card.style.transition = '';
+    card.style.transform = '';
+  } else {
+    card.style.transition = 'transform 0.3s cubic-bezier(.4,0,.2,1)';
+    card.style.transform = '';
+  }
+  mouseDX = 0;
+});
+
+// Bookmark
+btnBookmark.addEventListener('click', (e) => {
+  e.stopPropagation();
+  const a = ARTICLES[currentIndex];
+  if (bookmarked.has(a.id)) bookmarked.delete(a.id);
+  else bookmarked.add(a.id);
+  localStorage.setItem('ns_bookmarked', JSON.stringify([...bookmarked]));
+  btnBookmark.classList.add('pulse');
+  setTimeout(() => btnBookmark.classList.remove('pulse'), 300);
+  render();
+});
+
+// Prevent double-tap zoom
+let lastTap = 0;
+document.addEventListener('touchend', (e) => {
+  const now = Date.now();
+  if (now - lastTap < 300) e.preventDefault();
+  lastTap = now;
+}, { passive: false });
+
+// Init
+render();
+</script>
+</body>
+</html>
